@@ -1,0 +1,18 @@
+{
+  "name": "@issuelens/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@earendil-works/pi-agent-core": "1.6.0",
+    "@earendil-works/pi-ai": "1.6.0",
+    "@issuelens/api-client": "workspace:*",
+    "zod": "3.25.76"
+  },
+  "scripts": {
+    "review": "node src/main.ts",
+    "test": "node --test src/review/*.test.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "daemon": "node src/jobs/daemon.ts"
+  }
+}

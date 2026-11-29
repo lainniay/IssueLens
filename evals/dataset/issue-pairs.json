@@ -1,0 +1,532 @@
+{
+  "issues": [
+    {
+      "repository": "1kc/razer-macos",
+      "number": 107,
+      "created": "2020-11-30T12:23:31Z",
+      "title": "Huntsman Mini support"
+    },
+    {
+      "repository": "1kc/razer-macos",
+      "number": 286,
+      "created": "2021-03-09T17:30:06Z",
+      "title": "Razer Huntsman mini wont work"
+    },
+    {
+      "repository": "1kc/razer-macos",
+      "number": 497,
+      "created": "2021-11-23T07:40:07Z",
+      "title": "Support for Razer Basilisk X Hyperspeed"
+    },
+    {
+      "repository": "1kc/razer-macos",
+      "number": 543,
+      "created": "2022-01-13T03:14:20Z",
+      "title": "Support for Razer Basilisk X Hyperspeed"
+    },
+    {
+      "repository": "1kc/razer-macos",
+      "number": 309,
+      "created": "2021-03-18T11:43:57Z",
+      "title": "Please Philips Hue support"
+    },
+    {
+      "repository": "1kc/razer-macos",
+      "number": 398,
+      "created": "2021-06-12T09:52:43Z",
+      "title": "Chroma Connect Module"
+    },
+    {
+      "repository": "1kc/razer-macos",
+      "number": 464,
+      "created": "2021-10-15T00:38:11Z",
+      "title": "Support for Basilisk V3"
+    },
+    {
+      "repository": "1kc/razer-macos",
+      "number": 557,
+      "created": "2022-01-27T22:51:05Z",
+      "title": "Razer Basilisk V3 not working"
+    },
+    {
+      "repository": "1kc/razer-macos",
+      "number": 250,
+      "created": "2021-02-16T05:33:46Z",
+      "title": "Please Add Huntsman v2 Analog Support"
+    },
+    {
+      "repository": "1kc/razer-macos",
+      "number": 320,
+      "created": "2021-03-21T22:59:59Z",
+      "title": "Razer Huntsman V2 Analog support"
+    },
+    {
+      "repository": "1kc/razer-macos",
+      "number": 682,
+      "created": "2022-08-25T19:45:51Z",
+      "title": "Basilisk V3 Pro Compatibility? "
+    },
+    {
+      "repository": "1kc/razer-macos",
+      "number": 755,
+      "created": "2023-01-24T13:06:34Z",
+      "title": "Razer Basilisk V3 PRO (Mouse) Compatibility with MacOS Ventura 13.1 "
+    },
+    {
+      "repository": "1kc/razer-macos",
+      "number": 341,
+      "created": "2021-04-06T17:33:30Z",
+      "title": "Support for Razer Thunderbolt 4 Dock Chroma"
+    },
+    {
+      "repository": "1kc/razer-macos",
+      "number": 359,
+      "created": "2021-04-21T17:05:41Z",
+      "title": "Please add support for Razer Thunderbolt 4 Dock Chroma"
+    },
+    {
+      "repository": "1kc/razer-macos",
+      "number": 101,
+      "created": "2020-11-25T15:57:52Z",
+      "title": "turn light off with display standby/turn light off after inactivity"
+    },
+    {
+      "repository": "1kc/razer-macos",
+      "number": 122,
+      "created": "2020-12-07T10:31:32Z",
+      "title": "[Feature Request] Option to turnoff light when screen saver is active"
+    },
+    {
+      "repository": "1kc/razer-macos",
+      "number": 219,
+      "created": "2021-01-28T22:20:01Z",
+      "title": "Please add support for Razer Naga Pro - wireless and charging dock"
+    },
+    {
+      "repository": "1kc/razer-macos",
+      "number": 326,
+      "created": "2021-03-25T16:47:11Z",
+      "title": "Support for Razer Naga Pro Wireless Mouse"
+    },
+    {
+      "repository": "1kc/razer-macos",
+      "number": 152,
+      "created": "2020-12-25T10:33:57Z",
+      "title": "Need Support for Razer Huntsman Mini"
+    },
+    {
+      "repository": "AR-js-org/AR.js",
+      "number": 10,
+      "created": "2020-03-02T09:58:57Z",
+      "title": "Update base URL for artoolkit.worker.js"
+    },
+    {
+      "repository": "AR-js-org/AR.js",
+      "number": 11,
+      "created": "2020-03-02T11:58:48Z",
+      "title": "image tracking not working"
+    },
+    {
+      "repository": "AR-js-org/AR.js",
+      "number": 4,
+      "created": "2020-02-29T18:50:43Z",
+      "title": "Cable centered position of content in NFT inside AR.js core"
+    },
+    {
+      "repository": "AR-js-org/AR.js",
+      "number": 63,
+      "created": "2020-03-20T04:51:40Z",
+      "title": "Image tracking coordinate system origin"
+    },
+    {
+      "repository": "AR-js-org/AR.js",
+      "number": 66,
+      "created": "2020-03-25T17:14:06Z",
+      "title": "Click events does not work with a-frame 1.x.x"
+    },
+    {
+      "repository": "AR-js-org/AR.js",
+      "number": 216,
+      "created": "2021-02-02T05:16:42Z",
+      "title": "click events on 3D model"
+    },
+    {
+      "repository": "AR-js-org/AR.js",
+      "number": 547,
+      "created": "2023-06-18T10:02:57Z",
+      "title": "Location Based AR (AFRAME) android - gps-entity-place floating in random spaces, relative to starting orientation. It works okey on iOS."
+    },
+    {
+      "repository": "AR-js-org/AR.js",
+      "number": 566,
+      "created": "2023-09-08T19:08:08Z",
+      "title": "In location based AR, I am not able to walk around the 3-D model."
+    },
+    {
+      "repository": "AR-js-org/AR.js",
+      "number": 26,
+      "created": "2020-03-04T20:20:08Z",
+      "title": "Add possibility to choose which Camera use for AR for multi-camera devices"
+    },
+    {
+      "repository": "AR-js-org/AR.js",
+      "number": 54,
+      "created": "2020-03-15T19:28:32Z",
+      "title": "View width and height not correct. But if you resize it gets fixed. "
+    },
+    {
+      "repository": "AR-js-org/AR.js",
+      "number": 107,
+      "created": "2020-05-05T12:17:55Z",
+      "title": "Click events activating randomly (\"Ghost click\")"
+    },
+    {
+      "repository": "AR-js-org/AR.js",
+      "number": 182,
+      "created": "2020-09-23T13:47:52Z",
+      "title": "Click event on an a-entity inside a marker isn't fired"
+    },
+    {
+      "repository": "AUTOMATIC1111/stable-diffusion-webui",
+      "number": 9024,
+      "created": "2023-03-27T05:04:04Z",
+      "title": "[Bug]: sd_hypernetwork (Add hypernetwork to prompt) dropdown does not have a None option"
+    },
+    {
+      "repository": "AUTOMATIC1111/stable-diffusion-webui",
+      "number": 9895,
+      "created": "2023-04-27T02:42:31Z",
+      "title": "[Bug]: 'Add Extra Networks to prompt' Tab has no 'None' in it"
+    },
+    {
+      "repository": "AUTOMATIC1111/stable-diffusion-webui",
+      "number": 463,
+      "created": "2022-09-14T17:12:35Z",
+      "title": "[Feature Request] TensorRT support for 25% faster generation speed?"
+    },
+    {
+      "repository": "AUTOMATIC1111/stable-diffusion-webui",
+      "number": 525,
+      "created": "2022-09-15T20:40:44Z",
+      "title": "Potential 25% Speed Increase If We Optimize for Tensor Cores"
+    },
+    {
+      "repository": "AUTOMATIC1111/stable-diffusion-webui",
+      "number": 1834,
+      "created": "2022-10-06T20:36:52Z",
+      "title": "X/Y testing with checkpoint"
+    },
+    {
+      "repository": "AUTOMATIC1111/stable-diffusion-webui",
+      "number": 1838,
+      "created": "2022-10-06T21:43:11Z",
+      "title": "X/Y Plot to load models more efficiently"
+    },
+    {
+      "repository": "AUTOMATIC1111/stable-diffusion-webui",
+      "number": 7212,
+      "created": "2023-01-25T21:36:39Z",
+      "title": "[Bug]: LoRA networks aren't applied to Prompt Matrix"
+    },
+    {
+      "repository": "AUTOMATIC1111/stable-diffusion-webui",
+      "number": 7858,
+      "created": "2023-02-16T20:07:05Z",
+      "title": "[Bug]: I can't use advanced-prompt-matrix to generate images with different LORA"
+    },
+    {
+      "repository": "AUTOMATIC1111/stable-diffusion-webui",
+      "number": 288,
+      "created": "2022-09-11T18:35:55Z",
+      "title": "[Feature Request] A better (?) way of doing img2img by finding the noise which reconstructs the original image"
+    },
+    {
+      "repository": "AUTOMATIC1111/stable-diffusion-webui",
+      "number": 291,
+      "created": "2022-09-11T19:24:17Z",
+      "title": "amazing modification to k_euler resynthesizing original image in img2img!"
+    },
+    {
+      "repository": "AUTOMATIC1111/stable-diffusion-webui",
+      "number": 8590,
+      "created": "2023-03-13T16:45:32Z",
+      "title": "[Feature Request]: Implement callbacks for UniPC sampler"
+    },
+    {
+      "repository": "AUTOMATIC1111/stable-diffusion-webui",
+      "number": 8645,
+      "created": "2023-03-15T10:34:18Z",
+      "title": "[Feature Request]: Denoise callbacks for DDIM, and UniPC too"
+    },
+    {
+      "repository": "AUTOMATIC1111/stable-diffusion-webui",
+      "number": 12482,
+      "created": "2023-08-11T17:37:45Z",
+      "title": "[Bug]: No \"jsonmerge\" installed using the windows installation method - solution included."
+    },
+    {
+      "repository": "AUTOMATIC1111/stable-diffusion-webui",
+      "number": 13048,
+      "created": "2023-09-04T03:44:26Z",
+      "title": "[Bug]:  Getting error when trying to run for the first time "
+    },
+    {
+      "repository": "AUTOMATIC1111/stable-diffusion-webui",
+      "number": 7273,
+      "created": "2023-01-27T12:38:25Z",
+      "title": "[Bug]: \"Apply selected styles to current prompt\" does not do anything"
+    },
+    {
+      "repository": "AUTOMATIC1111/stable-diffusion-webui",
+      "number": 7591,
+      "created": "2023-02-06T09:55:34Z",
+      "title": "[Bug]: Selecting styles and clicking the \"Apply Style\" the style are not applied anymore!"
+    },
+    {
+      "repository": "AUTOMATIC1111/stable-diffusion-webui",
+      "number": 13542,
+      "created": "2023-10-07T22:14:31Z",
+      "title": "[Feature Request]: External live preview window/tab"
+    },
+    {
+      "repository": "AUTOMATIC1111/stable-diffusion-webui",
+      "number": 15352,
+      "created": "2024-03-22T02:40:26Z",
+      "title": "[Feature Request]: Create a button that will pop out the image viewer into it's own window."
+    },
+    {
+      "repository": "AdguardTeam/AdGuardHome",
+      "number": 1583,
+      "created": "2020-04-14T06:49:58Z",
+      "title": "Filter in Query Log on Tag(s)"
+    },
+    {
+      "repository": "AdguardTeam/AdGuardHome",
+      "number": 2199,
+      "created": "2020-10-16T21:27:19Z",
+      "title": "Log Filter by Client Tag"
+    },
+    {
+      "repository": "AdguardTeam/AdGuardHome",
+      "number": 1259,
+      "created": "2019-12-14T16:10:31Z",
+      "title": "DNS Prefetch"
+    },
+    {
+      "repository": "AdguardTeam/AdGuardHome",
+      "number": 2449,
+      "created": "2020-12-16T08:33:01Z",
+      "title": "［Feature Request］want Domain name pre-fetch & auto-refresh if TTL reach to zero"
+    },
+    {
+      "repository": "AdguardTeam/AdGuardHome",
+      "number": 481,
+      "created": "2018-12-17T11:39:26Z",
+      "title": "Query log cosmetic changes"
+    },
+    {
+      "repository": "AdguardTeam/AdGuardHome",
+      "number": 6421,
+      "created": "2023-11-14T13:20:38Z",
+      "title": "Add search filters in query log"
+    },
+    {
+      "repository": "AdguardTeam/AdGuardHome",
+      "number": 1717,
+      "created": "2020-05-22T07:00:26Z",
+      "title": "Exclude certain domains / IPs from statistics"
+    },
+    {
+      "repository": "AdguardTeam/AdGuardHome",
+      "number": 2460,
+      "created": "2020-12-21T03:24:02Z",
+      "title": "Hide a certain client information in the request log"
+    },
+    {
+      "repository": "AdguardTeam/AdGuardHome",
+      "number": 1176,
+      "created": "2019-11-15T01:16:51Z",
+      "title": "Please add a new feature \"Export query log as txt\" in GUI interface,the log please make simple"
+    },
+    {
+      "repository": "AdguardTeam/AdGuardHome",
+      "number": 3285,
+      "created": "2021-06-24T13:46:48Z",
+      "title": "Ability to download logs"
+    },
+    {
+      "repository": "AdguardTeam/AdGuardHome",
+      "number": 2942,
+      "created": "2021-04-12T02:23:15Z",
+      "title": "optical issue"
+    },
+    {
+      "repository": "AdguardTeam/AdGuardHome",
+      "number": 2950,
+      "created": "2021-04-12T19:45:33Z",
+      "title": "redline/graph missing for low blocked numbers"
+    }
+  ],
+  "pairs": [
+    {
+      "repository": "1kc/razer-macos",
+      "query": 286,
+      "target": 107
+    },
+    {
+      "repository": "1kc/razer-macos",
+      "query": 543,
+      "target": 497
+    },
+    {
+      "repository": "1kc/razer-macos",
+      "query": 398,
+      "target": 309
+    },
+    {
+      "repository": "1kc/razer-macos",
+      "query": 557,
+      "target": 464
+    },
+    {
+      "repository": "1kc/razer-macos",
+      "query": 320,
+      "target": 250
+    },
+    {
+      "repository": "1kc/razer-macos",
+      "query": 755,
+      "target": 682
+    },
+    {
+      "repository": "1kc/razer-macos",
+      "query": 359,
+      "target": 341
+    },
+    {
+      "repository": "1kc/razer-macos",
+      "query": 122,
+      "target": 101
+    },
+    {
+      "repository": "1kc/razer-macos",
+      "query": 326,
+      "target": 219
+    },
+    {
+      "repository": "1kc/razer-macos",
+      "query": 152,
+      "target": 107
+    },
+    {
+      "repository": "AR-js-org/AR.js",
+      "query": 11,
+      "target": 10
+    },
+    {
+      "repository": "AR-js-org/AR.js",
+      "query": 63,
+      "target": 4
+    },
+    {
+      "repository": "AR-js-org/AR.js",
+      "query": 216,
+      "target": 66
+    },
+    {
+      "repository": "AR-js-org/AR.js",
+      "query": 566,
+      "target": 547
+    },
+    {
+      "repository": "AR-js-org/AR.js",
+      "query": 54,
+      "target": 26
+    },
+    {
+      "repository": "AR-js-org/AR.js",
+      "query": 107,
+      "target": 66
+    },
+    {
+      "repository": "AR-js-org/AR.js",
+      "query": 182,
+      "target": 66
+    },
+    {
+      "repository": "AUTOMATIC1111/stable-diffusion-webui",
+      "query": 9895,
+      "target": 9024
+    },
+    {
+      "repository": "AUTOMATIC1111/stable-diffusion-webui",
+      "query": 525,
+      "target": 463
+    },
+    {
+      "repository": "AUTOMATIC1111/stable-diffusion-webui",
+      "query": 1838,
+      "target": 1834
+    },
+    {
+      "repository": "AUTOMATIC1111/stable-diffusion-webui",
+      "query": 7858,
+      "target": 7212
+    },
+    {
+      "repository": "AUTOMATIC1111/stable-diffusion-webui",
+      "query": 291,
+      "target": 288
+    },
+    {
+      "repository": "AUTOMATIC1111/stable-diffusion-webui",
+      "query": 8645,
+      "target": 8590
+    },
+    {
+      "repository": "AUTOMATIC1111/stable-diffusion-webui",
+      "query": 13048,
+      "target": 12482
+    },
+    {
+      "repository": "AUTOMATIC1111/stable-diffusion-webui",
+      "query": 7591,
+      "target": 7273
+    },
+    {
+      "repository": "AUTOMATIC1111/stable-diffusion-webui",
+      "query": 15352,
+      "target": 13542
+    },
+    {
+      "repository": "AdguardTeam/AdGuardHome",
+      "query": 2199,
+      "target": 1583
+    },
+    {
+      "repository": "AdguardTeam/AdGuardHome",
+      "query": 2449,
+      "target": 1259
+    },
+    {
+      "repository": "AdguardTeam/AdGuardHome",
+      "query": 6421,
+      "target": 481
+    },
+    {
+      "repository": "AdguardTeam/AdGuardHome",
+      "query": 2460,
+      "target": 1717
+    },
+    {
+      "repository": "AdguardTeam/AdGuardHome",
+      "query": 3285,
+      "target": 1176
+    },
+    {
+      "repository": "AdguardTeam/AdGuardHome",
+      "query": 2950,
+      "target": 2942
+    }
+  ]
+}

@@ -1,0 +1,89 @@
+name: issuelens
+
+services:
+  oceanbase:
+    image: oceanbase/oceanbase-ce:4.3.5-lts
+    restart: unless-stopped
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    environment:
+      MODE: mini
+      OB_DATABASE: issuelens
+      OB_TENANT_NAME: test
+      OB_SYS_PASSWORD: ${OB_SYS_PASSWORD:?Set OB_SYS_PASSWORD in .env}
+      OB_TENANT_PASSWORD: ${OB_TENANT_PASSWORD:?Set OB_TENANT_PASSWORD in .env}
+    ports:
+      - "${OB_BIND_ADDRESS:-127.0.0.1}:${OB_HOST_PORT:-2881}:2881"
+    volumes:
+      - ./data/oceanbase/ob:/root/ob
+      - ./data/oceanbase/obd-cluster:/root/.obd/cluster
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$OB_TENANT_PASSWORD\" obclient -h127.0.0.1 -P2881 -uroot@test -Dissuelens -e 'SELECT 1' >/dev/null"]
+      start_period: 5m
+      interval: 15s
+      timeout: 10s
+      retries: 8
+
+  db-init:
+    build: { context: ., dockerfile: deploy/docker/api.Dockerfile }
+    image: issuelens-api:local
+    environment:
+      OB_HOST: oceanbase
+      OB_TENANT_PASSWORD: ${OB_TENANT_PASSWORD:?required}
+      WORKER_API_TOKEN: ${WORKER_API_TOKEN:-}
+      ISSUELENS_INIT: "1"
+    volumes: [service-identity:/run/issuelens]
+    depends_on:
+      oceanbase: { condition: service_healthy }
+    command: [node, apps/api/src/db/migrate.ts]
+
+  api:
+    restart: unless-stopped
+    image: issuelens-api:local
+    build: { context: ., dockerfile: deploy/docker/api.Dockerfile }
+    environment:
+      OB_HOST: oceanbase
+      OB_TENANT_PASSWORD: ${OB_TENANT_PASSWORD:?required}
+      WORKER_API_TOKEN: ${WORKER_API_TOKEN:-}
+    volumes: [service-identity:/run/issuelens:ro]
+    depends_on:
+      db-init: { condition: service_completed_successfully }
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://localhost:3000/v1/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  seed:
+    profiles: [demo]
+    image: issuelens-api:local
+    entrypoint: [node, apps/api/src/seed/demo.ts]
+    depends_on:
+      worker: { condition: service_started }
+
+  worker:
+    restart: unless-stopped
+    build: { context: ., dockerfile: deploy/docker/worker.Dockerfile }
+    environment:
+      API_BASE_URL: http://api:3000
+      WORKER_API_TOKEN: ${WORKER_API_TOKEN:-}
+      PI_PROVIDER: ${PI_PROVIDER:-}
+      PI_MODEL: ${PI_MODEL:-}
+      PI_API_KEY: ${PI_API_KEY:-}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      EMBEDDING_URL: ${EMBEDDING_URL:-}
+    volumes: [service-identity:/run/issuelens:ro]
+    depends_on:
+      api: { condition: service_healthy }
+
+  web:
+    restart: unless-stopped
+    build: { context: ., dockerfile: deploy/docker/web.Dockerfile }
+    ports: ["127.0.0.1:${WEB_PORT:-8080}:8080"]
+    depends_on:
+      api: { condition: service_healthy }
+
+volumes:
+  service-identity:

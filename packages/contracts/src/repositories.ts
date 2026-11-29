@@ -1,0 +1,15 @@
+import { z } from "zod";
+import { RepositoryId, SnapshotId, count } from "./ids.ts";
+export const Repository = z.object({
+  repositoryId: RepositoryId,
+  githubUrl: z.string().url(),
+  snapshotId: SnapshotId.nullable(),
+});
+export const ImportRepository = Repository.pick({ githubUrl: true });
+export const Health = z.object({
+  version: z.string(),
+  tenant: z.string(),
+  snapshots: count,
+  vectors: count,
+  queued: count,
+});

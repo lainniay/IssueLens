@@ -1,0 +1,14 @@
+**
+!package.json
+!pnpm-workspace.yaml
+!pnpm-lock.yaml
+!tsconfig.base.json
+!apps
+!apps/**
+!packages
+!packages/**
+!deploy
+!deploy/docker
+!deploy/docker/**
+**/node_modules
+**/dist

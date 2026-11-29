@@ -1,0 +1,17 @@
+{
+  "name": "@issuelens/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "@issuelens/contracts": "workspace:*",
+    "hono": "^4.13.23",
+    "mysql2": "^3.24.6",
+    "zod": "3.25.76"
+  },
+  "scripts": {
+    "test:db": "OB_DATABASE=issuelens_test node --env-file-if-exists=../../.env --test --test-concurrency=1 src/db/*.test.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "name": "issuelens",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "pnpm": "12.23.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "typescript": "5.9.3"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json && pnpm -r run typecheck",
+    "test": "pnpm -r --if-present run test",
+    "check:boundaries": "node scripts/check-boundaries.ts"
+  }
+}
