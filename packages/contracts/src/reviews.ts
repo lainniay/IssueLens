@@ -9,7 +9,9 @@ export const ReviewConclusionStatus = z.enum([
   "unknown",
 ]);
 export const ExecutionMode = z.enum(["live", "offline_replay"]);
+import { SuggestedLabel } from "./triage.ts";
 export const ReviewOutput = z.object({
+  suggestedLabels: SuggestedLabel.array().optional(),
   summary: z.string(),
   conclusionStatus: ReviewConclusionStatus,
   modules: z.string().array(),

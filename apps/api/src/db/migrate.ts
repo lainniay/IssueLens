@@ -27,8 +27,20 @@ export async function migrate(pool: DbPool) {
     for (const statement of source
       .split(/;\s*(?:\n|$)/)
       .map((part) => part.trim())
-      .filter(Boolean))
+      .filter(Boolean)) {
+      // OceanBase DDL commits independently of the migration ledger.
+      const column = /^ALTER TABLE (\w+) ADD COLUMN (\w+) /i.exec(statement);
+      if (column) {
+        const existing = await queryRows(
+          pool,
+          "SELECT column_name AS name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name=? AND column_name=?",
+          [column[1]!, column[2]!],
+          z.object({ name: z.string() }),
+        );
+        if (existing.length) continue;
+      }
       await execAffecting(pool, statement);
+    }
     await execAffecting(
       pool,
       "INSERT INTO schema_migrations(name,digest) VALUES (?,?)",

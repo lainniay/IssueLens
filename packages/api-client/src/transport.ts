@@ -24,11 +24,13 @@ export function transport(options: ClientOptions, auth?: string) {
     schema: { parse(input: unknown): T },
     body?: object,
     key?: string,
+    method?: "DELETE",
   ) {
     const headers = new Headers();
     if (auth) headers.set("Authorization", "Bearer " + auth);
     if (key) headers.set("Idempotency-Key", key);
     const init: RequestInit = { headers };
+    if (method) init.method = method;
     if (options.signal) init.signal = options.signal;
     if (body !== undefined) {
       headers.set("Content-Type", "application/json");
@@ -42,7 +44,7 @@ export function transport(options: ClientOptions, auth?: string) {
     ) {
       throw new ApiClientError(response.status, {
         code: "ServiceUnavailable",
-        message: "服务暂不可用（HTTP " + response.status + "）",
+        message: "Service unavailable (HTTP " + response.status + ")",
       });
     }
     const data: unknown = await response.json();

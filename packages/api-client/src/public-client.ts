@@ -1,5 +1,14 @@
 import {
   Candidates,
+  FilePreview,
+  FilePreviewQuery,
+  Ack,
+  IssueTagMutation,
+  FileCandidatesQuery,
+  FileCandidates,
+  SnapshotInfo,
+  SnapshotUsage,
+  IssueListView,
   CandidateQuery,
   Decision,
   DecisionInput,
@@ -31,16 +40,35 @@ function query(values: Record<string, string | number | undefined>) {
 export function createPublicApiClient(options: ClientOptions) {
   const call = transport(options);
   return {
-    repositories: () => call("repositories",Repository.array()),
+    repositories: () => call("repositories", Repository.array()),
     health: () => call("health", Health),
     importRepository: (input: Infer<typeof ImportRepository>) =>
       call("repositories", Repository, input),
+    deleteRepository: (id: RepositoryId) =>
+      call("repositories/" + id, Ack, undefined, undefined, "DELETE"),
+    preview: (id: RepositoryId, input: Infer<typeof FilePreviewQuery>) =>
+      call(`repositories/${id}/preview?${query(input)}`, FilePreview),
+    files: (input: Infer<typeof FileCandidatesQuery>) =>
+      call("retrieval/files", FileCandidates, input),
+    tags: (
+      id: RepositoryId,
+      n: number,
+      input: Infer<typeof IssueTagMutation>,
+    ) => call(`repositories/${id}/issues/${n}/tags`, Ack, input),
+    retryAnalysis: (repo: RepositoryId, parent: TaskId) =>
+      call(`repositories/${repo}/analyses/${parent}/retry`, TaskReceipt, {}),
+    reviewUsage: (repo: RepositoryId, snapshot: SnapshotId) =>
+      call(`repositories/${repo}/snapshots/${snapshot}/usage`, SnapshotUsage),
     snapshots: (id: RepositoryId) =>
-      call(`repositories/${id}/snapshots`, SnapshotId.array()),
+      call(`repositories/${id}/snapshots`, SnapshotInfo.array()),
     issues: (
       id: RepositoryId,
       filters: {
         snapshotId?: SnapshotId;
+        status?: string;
+        tag?: string;
+        module?: string;
+        view?: Infer<typeof IssueListView>;
         q?: string;
         label?: string;
         cursor?: string;

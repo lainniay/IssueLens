@@ -1,6 +1,10 @@
+import { completeAnalysis } from "./complete-analysis.ts";
+import { linkModules, linkFiles, moduleKeys } from "../modules/graph/repo.ts";
+import { writeSuggestions } from "../modules/triage/repo.ts";
+
 import type { Deliver, Infer } from "@issuelens/contracts";
 import { withTransaction, type DbPool } from "../db/client.ts";
-import { original, saveReport } from "../modules/reviews/repo.ts";
+import { original, saveReport, citedPaths } from "../modules/reviews/repo.ts";
 import {
   verifySuccessfulLease,
   assertActiveLeaseTx,
@@ -21,14 +25,14 @@ export function deliver(pool: DbPool, i: Infer<typeof Deliver>) {
       !t.spec.params.snapshotId ||
       !t.frozen_issue_version_id
     )
-      throw new DomainError("Conflict", "任务类型错误");
+      throw new DomainError("Conflict", "Incorrect task type");
     if (
       i.report.conclusionStatus === "verified" &&
       i.report.citations.length === 0
     )
       throw new DomainError(
         "EvidenceInvalid",
-        "verified 报告至少需要一条有效引用",
+        "A verified report requires at least one valid citation",
       );
     const id = await saveReport(
       tx,
@@ -36,8 +40,42 @@ export function deliver(pool: DbPool, i: Infer<typeof Deliver>) {
       t.frozen_issue_version_id,
       i,
     );
+    await linkFiles(
+      tx,
+      t.spec.params.snapshotId,
+      t.spec.params.issueNumber,
+      await citedPaths(tx, id),
+    );
+    const known = new Set<string>(
+      await moduleKeys(tx, t.spec.params.snapshotId),
+    );
+    const labels = (i.report.suggestedLabels ?? []).filter(
+      (l) => l.category !== "module" || known.has(l.tagKey),
+    );
+    for (const m of i.report.modules) {
+      const key = m.startsWith("module:") ? m : "module:" + m;
+      if (known.has(key) && !labels.some((l) => l.tagKey === key))
+        labels.push({
+          tagKey: key,
+          category: "module",
+          reason: i.report.summary,
+        });
+    }
+    await writeSuggestions(
+      tx,
+      t.spec.params.snapshotId,
+      t.spec.params.issueNumber,
+      labels,
+    );
+    await linkModules(
+      tx,
+      t.spec.params.snapshotId,
+      t.spec.params.issueNumber,
+      labels.filter((l) => l.category === "module").map((l) => l.tagKey),
+    );
     await renew(tx, i.attemptId, i.usage);
     await finish(tx, i.taskId, i.attemptId, "succeeded");
+    await completeAnalysis(tx, t.analysis_parent, t.spec.params.snapshotId);
     return id;
   });
 }

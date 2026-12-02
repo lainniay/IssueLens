@@ -49,7 +49,7 @@ export async function embedding(
     [repo, id],
     z.object({ vec: z.string(), model: z.string() }),
   );
-  if (!row) throw new DomainError("NotFound", "版本向量缺失");
+  if (!row) throw new DomainError("NotFound", "Issue embedding not found");
   return row;
 }
 export async function rankCandidates(
@@ -113,4 +113,121 @@ export async function rankCandidates(
     usedFallback,
     modelVersion: model,
   };
+}
+
+import {
+  CandidatePair,
+  FileCandidates,
+  type SnapshotId,
+} from "@issuelens/contracts";
+export async function writeFiles(
+  db: DbExecutor,
+  repo: RepositoryId,
+  snap: SnapshotId,
+  files: NonNullable<Infer<typeof Delta>["fileVectors"]>,
+) {
+  await insertRows(
+    db,
+    "INSERT INTO file_embeddings(repository_id,snapshot_id,entity_key,model_version,embedding)",
+    files.map((f) => [
+      repo,
+      snap,
+      f.key,
+      f.modelVersion,
+      JSON.stringify(f.embedding),
+    ]),
+    "embedding=VALUES(embedding)",
+  );
+}
+export async function rankRelatedFiles(
+  db: DbExecutor,
+  snap: SnapshotId,
+  vec: string,
+  model: string,
+  limit: number,
+  issueNumber: number,
+) {
+  const file = FileCandidates.shape.items.element;
+  const linked = await queryRows(
+    db,
+    "SELECT file_key AS `key` FROM linked_issue_files WHERE snapshot_id=? AND issue_key=? ORDER BY file_key LIMIT ?",
+    [snap, "issue:" + issueNumber, limit],
+    file.pick({ key: true }),
+  );
+  const distances = new Map(linked.map(({ key }) => [key, 0]));
+  if (distances.size < limit) {
+    const ranked = await queryRows(
+      db,
+      "SELECT entity_key AS `key`,cosine_distance(embedding,?) AS distance FROM file_embeddings WHERE snapshot_id=? AND model_version=? ORDER BY cosine_distance(embedding,?) APPROXIMATE LIMIT ?",
+      [vec, snap, model, vec, limit],
+      file.pick({ key: true, distance: true }),
+    );
+    ranked.sort(
+      (a, b) => a.distance - b.distance || a.key.localeCompare(b.key),
+    );
+    for (const { key, distance } of ranked) {
+      if (!distances.has(key)) distances.set(key, distance);
+      if (distances.size === limit) break;
+    }
+  }
+  if (!distances.size) return { items: [] };
+  // Enrich the bounded result set after ANN ranking so the optimizer cannot expand the graph view across the vector index.
+  const keys = [...distances.keys()];
+  const metadata = await queryRows(
+    db,
+    "SELECT m.entity_key AS `key`,m.label AS path,m.summary,m.module_key AS moduleKey,m.module_summary AS moduleSummary,m.covered AS hasModuleTests FROM pinned_files m WHERE m.snapshot_id=? AND m.entity_key IN (" +
+      keys.map(() => "?").join(",") +
+      ")",
+    [snap, ...keys],
+    file.omit({ distance: true }),
+  );
+  const byKey = new Map(metadata.map((row) => [row.key, row]));
+  return {
+    items: keys.flatMap((key) => {
+      const row = byKey.get(key);
+      return row ? [{ ...row, distance: distances.get(key)! }] : [];
+    }),
+  };
+}
+export async function candidatePairs(
+  db: DbExecutor,
+  repo: RepositoryId,
+  issues: { issueVersionId: IssueVersionId; issueNumber: number }[],
+) {
+  const pairs = new Map<string, Infer<typeof CandidatePair>>();
+  const numbers = new Map(issues.map((i) => [i.issueVersionId, i.issueNumber]));
+  for (const issue of issues) {
+    const { vec, model } = await embedding(db, repo, issue.issueVersionId);
+    const hits = await queryRows(
+      db,
+      "SELECT issue_version_id AS id,cosine_distance(embedding,?) AS distance FROM issue_embeddings WHERE repository_id=? AND model_version=? ORDER BY cosine_distance(embedding,?) APPROXIMATE LIMIT 12",
+      [vec, repo, model, vec],
+      hit,
+    );
+    for (const h of hits) {
+      const n = numbers.get(h.id);
+      if (!n || n === issue.issueNumber || h.distance > 0.52) continue;
+      const first = Math.min(n, issue.issueNumber),
+        second = Math.max(n, issue.issueNumber);
+      pairs.set(first + "/" + second, {
+        first,
+        second,
+        similarity: 1 - h.distance,
+      });
+    }
+  }
+  return [...pairs.values()].sort((a, b) => b.similarity - a.similarity);
+}
+
+export const snapshotFileCleanup = "DELETE FROM file_embeddings WHERE snapshot_id=?";
+export const vectorCleanup = "DELETE FROM issue_embeddings WHERE repository_id=?";
+
+export async function fileCount(db: DbExecutor) {
+  const [r] = await queryRows(
+    db,
+    "SELECT COUNT(*) AS n FROM file_embeddings",
+    [],
+    z.object({ n: z.coerce.number() }),
+  );
+  return r!.n;
 }

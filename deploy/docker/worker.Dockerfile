@@ -10,6 +10,7 @@ COPY packages/contracts/package.json packages/contracts/package.json
 RUN pnpm install --frozen-lockfile
 COPY . .
 FROM node:26-bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /srv
 COPY --from=build /srv /srv
 ENTRYPOINT ["sh","deploy/docker/service-entry.sh"]

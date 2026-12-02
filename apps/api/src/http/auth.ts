@@ -5,7 +5,7 @@ export function workerAuth(token: string) {
   const expected = digest("Bearer " + token);
   return createMiddleware(async (c, next) => {
     if (!timingSafeEqual(digest(c.req.header("Authorization") ?? ""), expected))
-      return c.json({ code: "unauthorized", message: "需要 Worker 凭据" }, 401);
+      return c.json({ code: "unauthorized", message: "Worker credentials required" }, 401);
     return next();
   });
 }

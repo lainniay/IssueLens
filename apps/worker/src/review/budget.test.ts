@@ -14,7 +14,7 @@ test("最后一份读取额度只允许一次预留，按真实用量结算", as
 });
 test("采集元数据不读取源码或 CI", async () => {
   const source = fixtureSource(false);
-  source.read = source.ci = async () => {
+  source.checkout = source.ci = async () => {
     assert.fail("metadata import fetched source");
   };
   const index = await source.index(new AbortController().signal);

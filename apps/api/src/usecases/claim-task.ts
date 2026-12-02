@@ -1,13 +1,11 @@
 import { withTransaction, type DbPool } from "../db/client.ts";
 import {
-  syncCursor,
   abandonDraft,
   createDraft,
   getRepo,
   visibleSnapshot,
 } from "../modules/repositories/repo.ts";
-import { cloneGraph } from "../modules/graph/repo.ts";
-import { cloneMembers } from "../modules/issues/repo.ts";
+import { completeAnalysis } from "./complete-analysis.ts";
 import { claimTaskTx, refreshLease } from "../modules/tasks/repo.ts";
 export function claim(
   pool: DbPool,
@@ -18,7 +16,17 @@ export function claim(
     const entry = await claimTaskTx(tx, workerId, type);
     if (!entry) return null;
     if (entry.previous) await abandonDraft(tx, entry.previous);
-    if (entry.expired) return null;
+    if (entry.expired) {
+      const t = entry.task;
+      if (t.spec.type === "review" && t.spec.params.snapshotId)
+        await completeAnalysis(
+          tx,
+          t.analysis_parent,
+          t.spec.params.snapshotId,
+          "Review lease expired",
+        );
+      return null;
+    }
     const { task, lease } = entry,
       spec = task.spec,
       repo = await getRepo(tx, spec.repositoryId);
@@ -31,11 +39,11 @@ export function claim(
     };
     if (spec.type === "review") {
       const id = spec.params.snapshotId;
-      if (!id) throw new Error("任务存储缺少冻结的快照");
+      if (!id) throw new Error("Task record has no pinned snapshot");
       return {
         ...common,
         snapshotId: id,
-        headSha: (await visibleSnapshot(tx, id)).headSha,
+        headSha: (await visibleSnapshot(tx, id, true)).headSha,
       };
     }
     const id = await createDraft(
@@ -44,17 +52,11 @@ export function claim(
       repo.snapshotId,
       lease.attemptId,
     );
-    if (repo.snapshotId) {
-      await cloneMembers(tx, repo.snapshotId, id);
-      await cloneGraph(tx, repo.snapshotId, id);
-    }
-    const cursor = await syncCursor(tx, repo.repositoryId);
     await refreshLease(tx, lease.attemptId);
     return {
       ...common,
       snapshotId: id,
       headSha: null,
-      cursor,
     };
   });
 }

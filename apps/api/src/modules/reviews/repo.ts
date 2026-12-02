@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import {
+  ReportSummary,
   Decision,
   DecisionId,
   EvidenceId,
@@ -69,7 +70,7 @@ export async function saveReport(
   const id = ReportId.parse(randomUUID());
   await execAffecting(
     db,
-    "INSERT INTO review_reports(id,task_id,attempt_id,issue_version_id,snapshot_id,conclusion_status,execution_mode,report_payload_json,budget_usage_json) VALUES(?,?,?,?,?,?,?,?,?)",
+    "INSERT INTO review_reports(id,task_id,attempt_id,issue_version_id,snapshot_id,conclusion_status,execution_mode,report_payload_json,budget_usage_json,created_at) VALUES(?,?,?,?,?,?,?,?,?,NOW(3))",
     [
       id,
       i.taskId,
@@ -90,7 +91,10 @@ export async function saveReport(
       EvidenceRecordSchema,
     );
     if (!row || row.evidence.evidenceKind !== cite.evidenceKind)
-      throw new DomainError("EvidenceInvalid", "证据归属或类型不正确");
+      throw new DomainError(
+        "EvidenceInvalid",
+        "Evidence belongs to another attempt or has a different kind",
+      );
     const start =
         cite.evidenceKind === "source_span" ? cite.citedStartLine : undefined,
       end = cite.evidenceKind === "source_span" ? cite.citedEndLine : undefined;
@@ -100,7 +104,10 @@ export async function saveReport(
       end !== undefined &&
       (start < row.evidence.startLine || end > row.evidence.endLine)
     )
-      throw new DomainError("EvidenceInvalid", "引用行超出已读片段");
+      throw new DomainError(
+        "EvidenceInvalid",
+        "Cited lines exceed the recorded span",
+      );
     await execAffecting(
       db,
       "INSERT INTO review_evidences(report_id,citation_no,evidence_id,cited_start_line,cited_end_line) VALUES(?,?,?,?,?)",
@@ -124,6 +131,13 @@ export async function decide(
   input: Infer<typeof DecisionInput>,
   reviewer: string,
 ) {
+  const available = await queryRows(
+    db,
+    "SELECT r.id FROM review_reports r JOIN available_snapshots s ON s.id=r.snapshot_id WHERE r.id=? FOR UPDATE",
+    [id],
+    z.object({ id: ReportId }),
+  );
+  if (!available.length) throw new DomainError("NotFound", "Report not found");
   const hits = await execAffecting(
     db,
     "UPDATE review_reports SET decision_version=decision_version+1 WHERE id=? AND decision_version=?",
@@ -136,8 +150,8 @@ export async function decide(
       [id],
       z.object({ decision_version: z.number() }),
     );
-    if (!r) throw new DomainError("NotFound", "报告不存在");
-    throw new DomainError("Conflict", "复核版本已更新", {
+    if (!r) throw new DomainError("NotFound", "Report not found");
+    throw new DomainError("Conflict", "Decision version changed", {
       currentVersion: r.decision_version,
       latestDecision: await latestDecision(db, id),
     });
@@ -163,7 +177,7 @@ export async function decide(
 export async function readReport(db: DbExecutor, id: ReportId) {
   const [r] = await queryRows(
     db,
-    "SELECT r.decision_version,r.report_payload_json,r.execution_mode,r.budget_usage_json,r.snapshot_id,d.payload AS latestDecision FROM review_reports r LEFT JOIN review_decisions d ON d.report_id=r.id AND d.version_seq=r.decision_version WHERE r.id=?",
+    "SELECT r.decision_version,r.report_payload_json,r.execution_mode,r.budget_usage_json,r.snapshot_id,d.payload AS latestDecision FROM review_reports r JOIN available_snapshots s ON s.id=r.snapshot_id LEFT JOIN review_decisions d ON d.report_id=r.id AND d.version_seq=r.decision_version WHERE r.id=?",
     [id],
     z.object({
       latestDecision: Decision.nullable(),
@@ -176,7 +190,7 @@ export async function readReport(db: DbExecutor, id: ReportId) {
       snapshot_id: SnapshotId,
     }),
   );
-  if (!r) throw new DomainError("NotFound", "报告不存在");
+  if (!r) throw new DomainError("NotFound", "Report not found");
   const evidence = await queryRows(
     db,
     evidenceSql +
@@ -198,14 +212,45 @@ export async function readReport(db: DbExecutor, id: ReportId) {
 export async function reportsForVersions(
   db: DbExecutor,
   ids: IssueVersionId[],
+  snap: SnapshotId,
 ) {
   if (!ids.length) return [];
+  return await queryRows(
+    db,
+    `SELECT id AS reportId,conclusion_status AS conclusionStatus,decision_version AS decisionVersion,created_at AS createdAt FROM review_reports WHERE issue_version_id IN (${ids.map(() => "?").join(",")}) AND (snapshot_id=? OR snapshot_id IN (SELECT id FROM published_snapshots)) ORDER BY (snapshot_id=?) DESC,created_at DESC,id`,
+    [...ids, snap, snap],
+    ReportSummary,
+  );
+}
+
+export const reviewCleanup = [
+  "DELETE FROM review_decisions WHERE report_id IN (SELECT id FROM review_reports WHERE snapshot_id=?)",
+  "DELETE FROM review_evidences WHERE report_id IN (SELECT id FROM review_reports WHERE snapshot_id=?)",
+  "DELETE FROM review_reports WHERE snapshot_id=?",
+  "DELETE FROM task_evidence_reads WHERE snapshot_id=?",
+] as const;
+
+export async function savedSnippet(
+  db: DbExecutor,
+  snap: SnapshotId,
+  path: string,
+) {
+  const [r] = await queryRows(
+    db,
+    "SELECT JSON_UNQUOTE(JSON_EXTRACT(payload,'$.snippet')) AS snippet FROM task_evidence_reads WHERE snapshot_id=? AND evidence_kind='source_span' AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.path'))=? AND start_line=1 AND JSON_EXTRACT(payload,'$.snippet') IS NOT NULL ORDER BY end_line DESC LIMIT 1",
+    [snap, path],
+    z.object({ snippet: z.string() }),
+  );
+  return r?.snippet;
+}
+
+export async function citedPaths(db: DbExecutor, report: ReportId) {
   return (
     await queryRows(
       db,
-      `SELECT id FROM review_reports WHERE issue_version_id IN (${ids.map(() => "?").join(",")}) ORDER BY id`,
-      ids,
-      z.object({ id: ReportId }),
+      "SELECT DISTINCT JSON_UNQUOTE(JSON_EXTRACT(e.payload,'$.path')) AS path FROM task_evidence_reads e JOIN review_evidences c ON c.evidence_id=e.id WHERE c.report_id=? AND e.evidence_kind='source_span'",
+      [report],
+      z.object({ path: z.string() }),
     )
-  ).map((r) => r.id);
+  ).map((r) => r.path);
 }

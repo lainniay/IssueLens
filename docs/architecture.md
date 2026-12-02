@@ -1,5 +1,7 @@
 # IssueLens 系统架构与工程设计文档
 
+> 当前实现以 [Open Issues 交互与代码库检查计划](codex-ux-codebase-plan.md) 为准。以下原始设计中的增量元数据扫描与手动首轮审查已由全量开放议题扫描、固定 SHA 本地索引和发布前自动审查取代。旧快照及其裁决保留，可按原始报告回放。
+>
 > **文档定位**：本文档定义 IssueLens 的总体架构、技术权衡、OceanBase 数据库重点设计、关键模块详细流程、全栈 Docker 部署方案及量化验收标准，作为实施与验收基线。代码、部署与可复现实测见 [运行说明](../README.md) 和 [评测报告](../evals/latest-report.md)。
 
 ---
@@ -75,7 +77,7 @@ flowchart TB
 
     subgraph External["外部依赖服务"]
         GH["GitHub REST / GraphQL API (按固定 SHA 只读访问)"]
-        LLM["LLM & BGE-M3 Embedding 服务 (可插拔 Provider)"]
+        LLM["LLM & Qwen3 Embedding 服务 (可插拔 Provider)"]
     end
 
     Maintainer --> Web
@@ -118,7 +120,8 @@ flowchart LR
 | `repositories` | 仓库标识、扫描快照、当前已发布快照指针（`published_snapshot_id`）与增量采集水位 | 规范化 GitHub URL、创建待构建快照、按父版本原子发布快照 |
 | `issues` | 指定仓库下版本化的 Issue 标题、正文、源标签与外部编号 | 批量幂等写入采集版本、在已发布快照内分页筛选与全文检索 Issue |
 | `graph` | 快照内的实体节点（Issue/PR/Commit/File/Module/Test）与有向关联边 | 批量写入图谱事实、核验代码文件节点、按深度与节点上限查询局部邻域 |
-| `retrieval` | Issue 版本向量、`VECTOR` 向量列、Embedding 模型版本与索引空间 | 批量写入带版本向量、按仓库和快照执行关系过滤 + 向量 Top-K 混合检索 |
+| `triage` | 快照议题标签、主题簇及成员 | SQL 视图过滤、计数、聚类保存与人工采纳 |
+| `retrieval` | 文件向量、Issue 版本向量、`VECTOR` 向量列、Embedding 模型版本与索引空间 | 批量写入带版本向量、按仓库和快照执行关系过滤 + 向量 Top-K 混合检索 |
 | `reviews` | Agent 结构化审查报告、重复候选判断、独立的人工裁决与标签覆盖记录 | 校验证据引用并保存报告、处理带乐观锁的人工复核、组装同屏对比视图 |
 | `tasks` | `tasks`（任务身份、幂等键、参数哈希、终态与进度摘要）与 `task_attempts`（attempt 序号、唯一 `lease_token`、租约到期时间、重试分类、失败原因及读取/Token 账单明细） | 幂等入队与并发扫描冲突拦截、原子抢占领取、心跳续租、按 attempt 记账并标记完成或失败 |
 | `settings` | 扫描窗口策略、模型厂商配置、预算上限与脱敏凭据引用 | 读取脱敏配置视图、向 Worker 下发运行时策略（响应与日志严格屏蔽密钥） |
@@ -127,7 +130,7 @@ flowchart LR
 
 - `jobs`：持 Worker 服务凭据轮询领取 `scan` / `review` 任务，维护携带 `lease_token` 的租约心跳与 `AbortSignal` 超时取消。
 - `scan`：固定目标 Commit SHA，分页拉取时间窗内 Issue/PR/Commit 元数据与变更路径清单，记录分页游标与截断标志。
-- `indexing`：基于服务端已从父快照克隆的草稿基线，仅将本次增量的实体/边/成员差量转换提交，并只为缺少向量的 `issue_version_id` 批量调用 BGE-M3 生成向量。
+- `indexing`：基于服务端已从父快照克隆的草稿基线，仅将本次增量的实体/边/成员差量转换提交，用 Qwen3 对变更议题和当前文件语义文本生成向量。
 - `review`：基于已实现的 `src/review/loop.ts`（`runReview`），每次审查 attempt 创建独立 Pi Agent 实例（`@earendil-works/pi-agent-core`），绑定仓库、快照与当次 `attempt_id`，独立执行第 5.3 节定义的单次 attempt 预算协议。
 
 ---
@@ -217,7 +220,7 @@ sequenceDiagram
     API->>OB: 登记仓库，校验无活跃同仓 scan 后写入 queued 任务
     W->>API: 2. 持服务凭据领取 scan 租约与 token，API 库内克隆父快照基线生成新草稿
     W->>Ext: 固定 Head SHA，分页拉取元数据与变更路径 (源码正文读取=0)
-    W->>Ext: 只为缺少向量的 Issue 版本生成 BGE-M3 向量
+    W->>Ext: 只为缺少向量的 Issue 版本生成 Qwen3 向量
     W->>API: 分批幂等提交新增/变更版本、成员差量、图谱差量和缺失向量并请求发布
     API->>OB: 3. 单事务校验父版本与租约 token，切换 published_snapshot_id
 
@@ -377,3 +380,17 @@ docker compose ps
 2. **切片二（快照发布、图谱与向量混合检索）**：接入 `scan`、`indexing`、`graph` 与 `retrieval` HNSW 向量召回，完成未发布快照隔离验证；
 3. **切片三（Pi 按需取证审查与人工复核台）**：将已验证的 `worker/review/loop.ts` 接入只读取证工具集、`reviews` 证据核验与乐观锁裁决界面；
 4. **切片四（全栈 Docker 封装、演示数据集与评测实测）**：完善多阶段镜像构建与 `compose.yaml` 全栈编排，固化离线演示数据并运行 `evals/` 输出全部指标的实测验证报告。
+
+## 快照分诊、文件召回与按需深审
+
+增量迁移 `0004_triage_knowledge.sql` 在 OceanBase 中扩充图节点职责摘要和报告创建时间，并建立以下数据所有权。
+
+| 模块 | 存储 | 读写约束 |
+| --- | --- | --- |
+| graph | graph_entities、graph_edges | 模块用 owns_file 关联源码或测试；PR 的 modifies 边来自 GitHub 变更文件元数据。 |
+| retrieval | file_embeddings | 快照、实体与模型组成主键。Issue → 文件检索按同一模型使用 1024 维余弦 HNSW，关联 file_metadata 读取模块职责。 |
+| triage | issue_tags、issue_clusters、issue_cluster_members | 快照内成员唯一。triage_issues 提供 SQL 视图过滤与计数；采纳后的 verified 标签优先于模型建议。 |
+
+扫描仅读取目录树、议题、README 概览（最多 8 KiB）与最近 20 个 PR 的文件名。第一次轻量模型调用建立模块地图，Qwen 对路径、模块职责与 PR 标题生成文件向量。随后 Worker 携有效租约读取草稿最近 30 条议题及 OceanBase 余弦相似度至少 0.65 的候选对，每批最多 10 条交由模型判断共同根因、总结与打标。分诊错误写入快照覆盖缺口；发布的快照可继续浏览与审查。
+
+维护者发起深审后，Pi 可用 search_related_files 定位实现与测试，再按字节和文件预算读取固定提交的源码。交付事务同时保存报告、引用、建议标签和已有模块的关系。采纳标签与提交报告裁决分别作用于快照议题和不可变报告。仓库删除在一个事务内依外键顺序清理全部派生数据，同时保留其他仓库。

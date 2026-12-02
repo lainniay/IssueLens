@@ -14,15 +14,12 @@ import {
   type DbExecutor,
 } from "../../db/client.ts";
 import { DomainError } from "../../http/errors.ts";
-export async function cloneMembers(
-  db: DbExecutor,
-  parent: SnapshotId,
-  id: SnapshotId,
-) {
-  await execAffecting(
+export function openMembers(db: DbExecutor, id: SnapshotId) {
+  return queryRows(
     db,
-    "INSERT INTO snapshot_issues(snapshot_id,github_issue_number,issue_version_id) SELECT ?,github_issue_number,issue_version_id FROM snapshot_issues WHERE snapshot_id=?",
-    [id, parent],
+    "SELECT github_issue_number AS issueNumber,issue_version_id AS issueVersionId FROM snapshot_issues WHERE snapshot_id=? ORDER BY github_issue_number",
+    [id],
+    Issue.pick({ issueNumber: true, issueVersionId: true }),
   );
 }
 const selection =
@@ -34,7 +31,8 @@ export async function member(db: DbExecutor, id: SnapshotId, n: number) {
     [id, n],
     Issue,
   );
-  if (!issue) throw new DomainError("NotFound", "议题不属于快照");
+  if (!issue)
+    throw new DomainError("NotFound", "Issue is not in this snapshot");
   return issue;
 }
 export async function members(
@@ -92,7 +90,7 @@ export async function applyIssues(
       z.object({ id: IssueVersionId }),
     );
     if (new Set(keys.map((k) => JSON.stringify(k))).size !== matches.length)
-      throw new DomainError("Conflict", "版本标识冲突");
+      throw new DomainError("Conflict", "Issue version conflict");
     await insertRows(
       db,
       "INSERT INTO snapshot_issues(snapshot_id,github_issue_number,issue_version_id)",
@@ -131,5 +129,23 @@ export async function hasVersion(
         z.object({ n: z.number() }),
       )
     ).length === 1
+  );
+}
+
+export const memberCleanup = "DELETE FROM snapshot_issues WHERE snapshot_id=?";
+export const versionCleanup = "DELETE FROM issue_versions WHERE repository_id=?";
+
+export async function versionSummaries(db: DbExecutor, ids: IssueVersionId[]) {
+  if (!ids.length) return [];
+  return queryRows(
+    db,
+    `SELECT id,github_issue_number AS issueNumber,title,LEFT(body,300) AS body FROM issue_versions WHERE id IN (${ids.map(() => "?")})`,
+    ids,
+    z.object({
+      id: IssueVersionId,
+      issueNumber: z.number(),
+      title: z.string(),
+      body: z.string(),
+    }),
   );
 }

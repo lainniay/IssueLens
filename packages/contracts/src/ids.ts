@@ -21,7 +21,7 @@ export type DecisionId = z.infer<typeof DecisionId>;
 
 export const GraphEntityKey = z
   .string()
-  .regex(/^(issue|pr|commit|file|module|test):.+$/)
+  .regex(/^(issue|pr|commit|file|module|test|symbol):.+$/)
   .brand<"GraphEntityKey">();
 export type GraphEntityKey = z.infer<typeof GraphEntityKey>;
 export const sha = z.string().regex(/^[a-f0-9]{40}$/);

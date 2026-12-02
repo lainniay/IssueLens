@@ -9,7 +9,7 @@ export async function parseBody<T>(
     data = await c.req.json();
   } catch (error) {
     if (error instanceof SyntaxError)
-      throw new DomainError("ValidationError", "无效 JSON");
+      throw new DomainError("ValidationError", "Invalid JSON");
     throw error;
   }
   return schema.parse(data);

@@ -4,17 +4,20 @@ import {
   type Decision,
   type Infer,
 } from "@issuelens/api-client";
+
 export function conclusionLabel(value: string) {
+  if (value === "unreviewed") return "Not reviewed";
   const known = ReviewConclusionStatus.safeParse(value);
   return known.success
     ? {
-        verified: "实现证据已定位",
-        partial: "部分实现",
-        not_found: "范围内未找到",
-        unknown: "证据不足",
+        verified: "Verified",
+        partial: "Partial",
+        not_found: "Not Found",
+        unknown: "Insufficient Evidence",
       }[known.data]
-    : value + " · 待复核";
+    : value + " · Needs review";
 }
+
 export function decisionConflict(error: unknown) {
   if (
     error instanceof ApiClientError &&

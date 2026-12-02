@@ -31,15 +31,23 @@ docker compose exec -T oceanbase sh -s < scripts/finish-oceanbase-init.sh
 docker compose --profile demo up -d
 ```
 
-## 五步演示
+## Repository analysis
 
-1. 打开 [本地审查台](http://127.0.0.1:8080)，查看 OceanBase 版本、向量数与队列。首页直接打开已发布的演示仓，也可以点仓库名浏览。需要新快照时点击“加载／更新离线演示”，查看本次扫描的读取字节数。
-2. 选择 #5，查看相似议题的距离和相似度，打开回放报告查看关联 #1 的历史证据。
-3. 在 #1 的局部图谱点击文件节点，运行 Pi 审查。任务完成后打开报告，展开固定 SHA 的源码片段。
-4. 对照 #4 的 unknown 报告与 #1 的 verified 报告，观察 attempt 轮数与读取字节数。两个浏览器窗口打开同一报告后分别复核，后提交的窗口将保留草稿并展示版本冲突。
-5. 再次扫描，用快照选择器返回旧快照，核对原报告、证据和裁决。demo 种子通过固定幂等键生成双快照，页面新扫描具有独立任务标识。
+1. Paste a GitHub URL and choose **Analyze**. A new analysis fetches every open issue, checks out a fixed commit, indexes files in OceanBase, clusters and tags issues, and queues a review for each issue. The workspace opens after the last review succeeds. **Analyze again** in **System Status** creates a fresh snapshot.
+2. Use **Open Triage** for cluster representatives, **All Open** for every open issue, or choose a module to see its responsibilities and test-file pairings. Search, label and conclusion filters apply across pages.
+3. Open an issue to read the latest review, expand its pinned code excerpts and compare the original issue. Use **Re-run Review** to add a report and **History** to inspect earlier decisions and evidence.
+4. Accept suggested labels or add a maintainer decision in the issue sidebar. A concurrent decision returns HTTP 409 and preserves the draft for resubmission.
 
-真实仓库扫描在 Worker 上配置 `EMBEDDING_URL`（兼容 OpenAI embeddings 的 BGE-M3 完整端点）。真实审查另需 `PI_PROVIDER`、`PI_MODEL` 和对应凭据。GitHub 只读令牌可通过 `GITHUB_TOKEN` 配置。外部服务的可用性与费用由部署环境决定。
+**Load Demo Repository** uses an in-memory repository and deterministic Pi replay. Live workers use a private cache of shallow Git snapshots with a 512 MiB per-repository allowance. Source reads use tracked regular files, Git blob IDs and line offsets at the pinned SHA. Set `REVIEW_CONCURRENCY` to 1–12 (default 3). The optional `CODEGRAPH_BIN` points to an installed CodeGraph CLI inside the worker. Its disposable symbol index supplements the built-in plugins when available. Plugin availability is recorded with the snapshot. System Status shows the selected snapshot’s review attempts, file reads, bytes and tokens. When a batch finishes with failed reviews, **Retry analysis** resumes those issues against the same commit and preserves completed reviews.
+
+真实仓库扫描默认使用 Compose 内的 Ollama 和 1024 维 Qwen3 Embedding。首次扫描前下载模型：
+
+```sh
+docker compose up -d ollama
+docker compose exec -T ollama ollama pull qwen3-embedding:0.6b
+```
+
+模型保存在 `ollama-models` 卷中。Worker 通过 `http://ollama:11434/v1/embeddings` 访问模型。自定义服务时同时设置 `EMBEDDING_URL` 和 `EMBEDDING_MODEL`。真实审查另需 `PI_PROVIDER`、`PI_MODEL` 和对应凭据。GitHub 只读令牌可通过 `GITHUB_TOKEN` 配置。外部服务的可用性与费用由部署环境决定。
 
 ## 验证与复现
 

@@ -65,7 +65,7 @@ test("达到轮数上限时不会继续请求或返回不完整报告", async ()
   options.faux.setResponses([requestTool()]);
   await assert.rejects(
     runReview("查找证据", { ...options, tools: [fixtureTool], maxTurns: 1 }),
-    /轮数上限/,
+    /turn limit/,
   );
   assert.equal(options.faux.state.callCount, 1);
 });
@@ -95,7 +95,7 @@ test("软上限停止扩展取证，并允许模型提交 unknown 报告", async
   options.faux.setResponses([
     requestTool(),
     context => {
-      assert.ok(context.messages.some(message => message.role === "user" && JSON.stringify(message.content).includes("读取预算已结束")));
+      assert.ok(context.messages.some(message => message.role === "user" && JSON.stringify(message.content).includes("The read budget has ended")));
       return fauxAssistantMessage('{"conclusionStatus":"unknown"}');
     }
   ]);

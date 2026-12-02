@@ -54,7 +54,26 @@ const ci = base
   })
   .strict();
 export const EvidenceInput = z
-  .discriminatedUnion("evidenceKind", [source, event, ci])
+  .discriminatedUnion("evidenceKind", [
+    source,
+    event,
+    ci,
+    base
+      .extend({
+        evidenceKind: z.literal("code_query"),
+        commitSha: sha,
+        tool: z.enum([
+          "list_files",
+          "search_code",
+          "inspect_manifests",
+          "find_symbol",
+          "get_symbol_references",
+        ]),
+        query: z.string(),
+        paths: z.string().array(),
+      })
+      .strict(),
+  ])
   .refine(
     (e) =>
       e.evidenceKind !== "source_span" ||
@@ -63,6 +82,9 @@ export const EvidenceInput = z
     "Invalid source span",
   );
 export const EvidenceRecordSchema = z.object({
+  eventSummary: z
+    .object({ issueNumber: positive, title: z.string(), body: z.string() })
+    .optional(),
   evidenceId: EvidenceId,
   repositoryId: RepositoryId,
   snapshotId: SnapshotId,

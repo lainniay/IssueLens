@@ -20,7 +20,7 @@ export function enqueue(pool: DbPool, input: TaskSpec) {
       !id ||
       (await visibleSnapshot(tx, id)).repositoryId !== repo.repositoryId
     )
-      throw new DomainError("NotFound", "缺少已发布快照");
+      throw new DomainError("NotFound", "A published snapshot is required");
     const issue = await member(tx, id, input.params.issueNumber);
     const spec = { ...input, params: { ...input.params, snapshotId: id } };
     return {

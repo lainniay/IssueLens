@@ -1,5 +1,16 @@
 import {
   Ack,
+  IssueDetail,
+  FileCandidates,
+  Candidates,
+  Neighborhood,
+  type FileCandidatesQuery,
+  type CandidateQuery,
+  type GraphQuery,
+  type RepositoryId,
+  type SnapshotId,
+  TriageRequest,
+  TriageContext,
   Claim,
   Deliver,
   Delta,
@@ -17,6 +28,37 @@ export function createWorkerApiClient(
 ) {
   const call = transport(options, options.workerToken);
   return {
+    issue: (
+      repositoryId: RepositoryId,
+      issueNumber: number,
+      snapshotId: SnapshotId,
+    ) =>
+      call(
+        "internal/worker/issue?" +
+          new URLSearchParams({
+            repositoryId,
+            issueNumber: String(issueNumber),
+            snapshotId,
+          }),
+        IssueDetail,
+      ),
+    files: (q: Infer<typeof FileCandidatesQuery>) =>
+      call("internal/worker/retrieval/files", FileCandidates, q),
+    candidates: (q: Infer<typeof CandidateQuery>) =>
+      call("internal/worker/retrieval/candidates", Candidates, q),
+    graph: (q: Infer<typeof GraphQuery>) =>
+      call(
+        "internal/worker/graph/neighborhood?" +
+          new URLSearchParams({
+            snapshotId: q.snapshotId,
+            entityKey: q.entityKey,
+            depth: String(q.depth),
+            limit: String(q.limit),
+          }),
+        Neighborhood,
+      ),
+    triage: (input: Infer<typeof TriageRequest>) =>
+      call("internal/worker/triage", TriageContext, input),
     claimTask: (workerId: string, type?: "scan" | "review") =>
       call("internal/worker/claim", Claim, { workerId, type }),
     heartbeat: (data: Infer<typeof Heartbeat>) =>

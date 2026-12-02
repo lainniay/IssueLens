@@ -10,19 +10,16 @@ export async function snapshotCount(db: DbExecutor) {
   return rows.reduce((sum, row) => sum + row.total, 0);
 }
 
-import { RepositoryId, SnapshotId, type AttemptId } from "@issuelens/contracts";
+import {
+  SnapshotInfo,
+  RepositoryId,
+  SnapshotId,
+  TaskId,
+  type AttemptId,
+} from "@issuelens/contracts";
 import { randomUUID } from "node:crypto";
 import { execAffecting } from "../../db/client.ts";
 import { DomainError } from "../../http/errors.ts";
-export async function syncCursor(db: DbExecutor, id: RepositoryId) {
-  const [r] = await queryRows(
-    db,
-    "SELECT sync_cursor_json AS syncCursor FROM repositories WHERE id=?",
-    [id],
-    z.object({ syncCursor: z.string().nullable() }),
-  );
-  return r?.syncCursor ?? null;
-}
 const row = z.object({
   repositoryId: RepositoryId,
   githubUrl: z.string(),
@@ -30,22 +27,29 @@ const row = z.object({
 });
 const fields =
   "id AS repositoryId, CONCAT('https://github.com/',github_owner,'/',github_repo) AS githubUrl,published_snapshot_id AS snapshotId";
+const readyFields =
+  fields.replace(
+    "published_snapshot_id AS snapshotId",
+    "(SELECT s.id FROM snapshots s WHERE s.id=published_snapshot_id AND s.open_analysis=1) AS snapshotId",
+  ) +
+  ", (SELECT a.id FROM active_analyses a WHERE a.repository_id=repositories.id LIMIT 1) AS analysisTaskId";
+const listed = row.extend({ analysisTaskId: TaskId.nullable() });
 export function listRepositories(db: DbExecutor) {
   return queryRows(
     db,
-    `SELECT ${fields} FROM repositories ORDER BY github_owner,github_repo`,
+    `SELECT ${readyFields} FROM repositories WHERE deleting=0 ORDER BY github_owner,github_repo`,
     [],
-    row,
+    listed,
   );
 }
 export async function getRepo(db: DbExecutor, id: RepositoryId, lock = false) {
   const [repo] = await queryRows(
     db,
-    `SELECT ${fields} FROM repositories WHERE id=?${lock ? " FOR UPDATE" : ""}`,
+    `SELECT ${fields} FROM repositories WHERE deleting=0 AND id=?${lock ? " FOR UPDATE" : ""}`,
     [id],
     row,
   );
-  if (!repo) throw new DomainError("NotFound", "仓库不存在");
+  if (!repo) throw new DomainError("NotFound", "Repository not found");
   return repo;
 }
 export async function importRepo(db: DbExecutor, owner: string, name: string) {
@@ -56,21 +60,29 @@ export async function importRepo(db: DbExecutor, owner: string, name: string) {
   );
   const [repo] = await queryRows(
     db,
-    `SELECT ${fields} FROM repositories WHERE github_owner=? AND github_repo=?`,
+    `SELECT ${readyFields} FROM repositories WHERE github_owner=? AND github_repo=? AND deleting=0`,
     [owner, name],
-    row,
+    listed,
   );
-  if (!repo) throw new Error("导入的仓库记录缺失");
+  if (!repo) throw new DomainError("Conflict", "仓库正在清理，请稍后重新导入");
   return repo;
 }
-export async function visibleSnapshot(db: DbExecutor, id: SnapshotId) {
+export async function visibleSnapshot(
+  db: DbExecutor,
+  id: SnapshotId,
+  indexed = false,
+) {
   const [snap] = await queryRows(
     db,
-    "SELECT repository_id AS repositoryId,head_sha AS headSha FROM snapshots WHERE id=? AND status='published'",
-    [id],
-    z.object({ repositoryId: RepositoryId, headSha: z.string() }),
+    "SELECT repository_id AS repositoryId,head_sha AS headSha,open_analysis AS openAnalysis FROM snapshots WHERE id=? AND repository_id IN (SELECT id FROM available_repositories) AND (status='published' OR (? AND status='reviewing'))",
+    [id, indexed],
+    z.object({
+      repositoryId: RepositoryId,
+      headSha: z.string(),
+      openAnalysis: z.coerce.boolean(),
+    }),
   );
-  if (!snap) throw new DomainError("NotFound", "快照尚不可见");
+  if (!snap) throw new DomainError("NotFound", "Snapshot is not available");
   return snap;
 }
 export async function draft(db: DbExecutor, attempt: AttemptId) {
@@ -80,7 +92,7 @@ export async function draft(db: DbExecutor, attempt: AttemptId) {
     [attempt],
     z.object({ id: SnapshotId, parent: SnapshotId.nullable() }),
   );
-  if (!snap) throw new DomainError("Conflict", "没有可写入草稿");
+  if (!snap) throw new DomainError("Conflict", "No writable snapshot");
   return snap;
 }
 export async function createDraft(
@@ -92,7 +104,7 @@ export async function createDraft(
   const id = SnapshotId.parse(randomUUID());
   await execAffecting(
     db,
-    "INSERT INTO snapshots(id,repository_id,parent_snapshot_id,attempt_id,status) VALUES(?,?,?,?,'building')",
+    "INSERT INTO snapshots(id,repository_id,parent_snapshot_id,attempt_id,status,open_analysis) VALUES(?,?,?,?,'building',1)",
     [id, repo, parent, attempt],
   );
   return id;
@@ -104,34 +116,86 @@ export async function abandonDraft(db: DbExecutor, attempt: AttemptId) {
     [attempt],
   );
 }
-export async function publishDraft(
+export function stageSnapshot(
   db: DbExecutor,
-  repo: RepositoryId,
   id: SnapshotId,
-  parent: SnapshotId | null,
   sha: string,
-  cursor: string,
   gaps: string[],
+  plugins: Record<string, string>,
 ) {
+  return execAffecting(
+    db,
+    "UPDATE snapshots SET status='reviewing',head_sha=?,coverage_gaps_json=?,plugin_status_json=? WHERE id=?",
+    [sha, JSON.stringify(gaps), JSON.stringify(plugins), id],
+  );
+}
+export async function reopenIndexed(
+  db: DbExecutor,
+  attempt: AttemptId,
+  parent: SnapshotId | null,
+) {
+  const changed = await execAffecting(
+    db,
+    "UPDATE snapshots SET status='reviewing' WHERE attempt_id=? AND status='aborted' AND parent_snapshot_id <=> ?",
+    [attempt, parent],
+  );
+  if (changed !== 1)
+    throw new DomainError("Conflict", "A newer snapshot has been published");
+}
+export function abortIndexed(db: DbExecutor, id: SnapshotId) {
+  return execAffecting(
+    db,
+    "UPDATE snapshots SET status='aborted' WHERE id=? AND status='reviewing'",
+    [id],
+  );
+}
+export async function publishReady(db: DbExecutor, id: SnapshotId) {
   const count = await execAffecting(
     db,
-    "UPDATE repositories SET published_snapshot_id=?, sync_cursor_json=? WHERE id=? AND published_snapshot_id <=> ?",
-    [id, JSON.stringify(cursor), repo, parent],
+    "UPDATE repositories r JOIN snapshots s ON s.repository_id=r.id SET r.published_snapshot_id=s.id WHERE s.id=? AND r.published_snapshot_id <=> s.parent_snapshot_id",
+    [id],
   );
-  if (count !== 1) throw new DomainError("Conflict", "父版本已变化");
+  if (count !== 1)
+    throw new DomainError("Conflict", "The parent snapshot changed");
   await execAffecting(
     db,
-    "UPDATE snapshots SET status='published',published_at=NOW(3),head_sha=?,coverage_gaps_json=? WHERE id=?",
-    [sha, JSON.stringify(gaps), id],
+    "UPDATE snapshots SET status='published',published_at=NOW(3) WHERE id=?",
+    [id],
   );
 }
 
 export async function publishedSnapshots(db: DbExecutor, repo: RepositoryId) {
   const rows = await queryRows(
     db,
-    "SELECT id FROM snapshots WHERE repository_id=? AND status='published' ORDER BY published_at DESC, id",
+    "SELECT s.id AS snapshotId,s.head_sha AS headSha,s.published_at AS publishedAt,(SELECT COUNT(*) FROM triage_issues m WHERE m.snapshot_id=s.id) AS issueCount FROM snapshots s WHERE s.repository_id=? AND s.repository_id IN (SELECT id FROM available_repositories) AND s.status='published' AND s.open_analysis=1 ORDER BY s.published_at DESC,s.id",
     [repo],
-    z.object({ id: SnapshotId }),
+    SnapshotInfo,
   );
-  return rows.map((row) => row.id);
+  return rows;
 }
+
+export async function queueRepositoryCleanup(db: DbExecutor, id: RepositoryId) {
+  const changed = await execAffecting(
+    db,
+    "UPDATE repositories SET deleting=1 WHERE id=? AND deleting=0",
+    [id],
+  );
+  if (!changed) return;
+  const snapshots = await execAffecting(
+    db,
+    "INSERT INTO repository_cleanup(repository_id,unit_id) SELECT repository_id,id FROM snapshots WHERE repository_id=?",
+    [id],
+  );
+  // The empty unit is the repository-wide work that follows all snapshot work.
+  await execAffecting(
+    db,
+    "INSERT INTO repository_cleanup(repository_id,unit_id,remaining_snapshots) VALUES(?,'',?)",
+    [id, snapshots],
+  );
+}
+export const snapshotCleanup = [
+  "UPDATE snapshots SET parent_snapshot_id=NULL WHERE repository_id=? AND parent_snapshot_id IS NOT NULL",
+  "DELETE FROM snapshots WHERE repository_id=?",
+] as const;
+export const repositoryCleanup =
+  "DELETE FROM repositories WHERE id=? AND deleting=1";

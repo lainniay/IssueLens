@@ -63,17 +63,25 @@ services:
     depends_on:
       worker: { condition: service_started }
 
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    volumes: [ollama-models:/root/.ollama]
+
   worker:
     restart: unless-stopped
     build: { context: ., dockerfile: deploy/docker/worker.Dockerfile }
     environment:
       API_BASE_URL: http://api:3000
       WORKER_API_TOKEN: ${WORKER_API_TOKEN:-}
+      REVIEW_CONCURRENCY: ${REVIEW_CONCURRENCY:-3}
+      CODEGRAPH_BIN: ${CODEGRAPH_BIN:-}
       PI_PROVIDER: ${PI_PROVIDER:-}
       PI_MODEL: ${PI_MODEL:-}
       PI_API_KEY: ${PI_API_KEY:-}
       GITHUB_TOKEN: ${GITHUB_TOKEN:-}
-      EMBEDDING_URL: ${EMBEDDING_URL:-}
+      EMBEDDING_URL: ${EMBEDDING_URL:-http://ollama:11434/v1/embeddings}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-qwen3-embedding:0.6b}
     volumes: [service-identity:/run/issuelens:ro]
     depends_on:
       api: { condition: service_healthy }
@@ -86,4 +94,5 @@ services:
       api: { condition: service_healthy }
 
 volumes:
+  ollama-models:
   service-identity:

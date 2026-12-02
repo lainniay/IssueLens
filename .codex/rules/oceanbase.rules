@@ -1,0 +1,2 @@
+prefix_rule(pattern=["docker", "logs", "--tail", "150", "issuelens-oceanbase-1"], decision="allow")
+prefix_rule(pattern=["docker", "inspect", "--format", "{{.State.Health.Status}}", "issuelens-oceanbase-1"], decision="allow")

@@ -28,7 +28,20 @@ export function errorResponse(error: Error, c: Context) {
       statuses[error.code],
     );
   if (error instanceof ZodError)
-    return c.json({ code: "ValidationError", message: "请求字段无效" }, 400);
-  console.error(error.name, "API request failed", c.req.method, c.req.path);
-  return c.json({ code: "InternalError", message: "服务请求失败" }, 500);
+    return c.json(
+      { code: "ValidationError", message: "Invalid request fields" },
+      400,
+    );
+  console.error(
+    "API request failed",
+    c.req.method,
+    c.req.path,
+    "code" in error ? error.code : error.name,
+    "errno" in error ? error.errno : "",
+  );
+
+  return c.json(
+    { code: "InternalError", message: "Service request failed" },
+    500,
+  );
 }

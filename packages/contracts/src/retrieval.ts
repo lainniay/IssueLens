@@ -7,6 +7,12 @@ export const CandidateQuery = Address.extend({
   mode: z.enum(["exact", "hnsw"]).optional(),
   createdBefore: z.string().datetime().optional(),
 });
+export const FileCandidatesQuery = CandidateQuery.pick({
+  repositoryId: true,
+  snapshotId: true,
+  issueNumber: true,
+  limit: true,
+});
 export const Candidate = z.object({
   issueVersionId: IssueVersionId,
   issueNumber: positive,

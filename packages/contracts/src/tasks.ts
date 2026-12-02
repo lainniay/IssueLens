@@ -19,6 +19,10 @@ export const AttemptUsageSchema = z.object({
   bytes: count,
   tokens: count.nullable(),
 });
+export const SnapshotUsage = AttemptUsageSchema.extend({
+  attempts: count,
+  reviews: count,
+});
 const failure = z.object({ code: z.string(), message: z.string() });
 export const AttemptFailureSchema = z.discriminatedUnion("retryable", [
   failure.extend({ retryable: z.literal(true) }),
@@ -43,8 +47,21 @@ export const TaskSpec = z.discriminatedUnion("type", [
 ]);
 export type TaskSpec = z.infer<typeof TaskSpec>;
 export const TaskReceipt = z.object({ taskId: TaskId });
+export const AnalysisStage = z.number().int().min(1).max(4);
 export const TaskView = TaskReceipt.extend({
-  status: z.enum(["queued", "leased", "succeeded", "failed"]),
+  status: z.enum(["queued", "leased", "reviewing", "succeeded", "failed"]),
+  analysis: z
+    .object({
+      stage: AnalysisStage,
+      stageDone: count.optional(),
+      stageTotal: count.optional(),
+      total: count,
+      completed: count,
+      failed: count,
+      error: z.string().nullable(),
+    })
+    .nullable()
+    .optional(),
   attempts: z.array(
     z.object({
       attemptId: AttemptId,

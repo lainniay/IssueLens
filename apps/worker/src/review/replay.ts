@@ -4,68 +4,106 @@ import {
   fauxAssistantMessage,
   fauxToolCall,
 } from "@earendil-works/pi-ai/providers/faux";
-import {
-  EvidenceId,
-  type ReviewOutput,
-  type Infer,
-} from "@issuelens/api-client";
 import { z } from "zod";
 import type { Reviewer } from "./runner.ts";
 
+const findings = [
+  {
+    module: "auth",
+    path: "src/session.ts",
+    status: "verified",
+    label: "status:implemented",
+    summary:
+      "The refresh function delegates rotation to rotateSession (src/session.ts, lines 1–3).",
+  },
+  {
+    module: "pagination",
+    path: "src/pagination.ts",
+    status: "verified",
+    label: "status:bug-confirmed",
+    summary:
+      "The page builder returns only items. Its response has no continuation cursor (src/pagination.ts, line 1).",
+  },
+  {
+    module: "webhook",
+    path: "src/webhook.ts",
+    status: "partial",
+    label: "status:needs-info",
+    summary:
+      "Webhook delivery delegates to the supplied send function. Its timeout behavior depends on that callback (src/webhook.ts, line 1).",
+  },
+  {
+    module: "auth",
+    path: "src/session.ts",
+    status: "unknown",
+    label: "status:needs-info",
+    summary:
+      "The refresh entry point is present (src/session.ts, lines 1–3). The issue does not specify which session outcome it expects.",
+  },
+] as const;
 export const replayReviewer: Reviewer = (n) => {
-  const faux = fauxProvider();
-  const models = createModels();
+  const faux = fauxProvider(),
+    models = createModels();
   models.setProvider(faux.provider);
-  const known = n % 4 === 1;
-  const duplicate = n === 5;
+  const issue = findings[(n - 1) % 4]!,
+    lowSignal = n >= 23,
+    duplicate = n === 5;
+  const calls = lowSignal
+    ? []
+    : [
+        fauxToolCall("read_source_span", {
+          path: issue.path,
+          start: 1,
+          end: 3,
+        }),
+      ];
+  if (duplicate || lowSignal)
+    calls.push(
+      fauxToolCall("inspect_repo_event", { issueNumber: duplicate ? 1 : n }),
+    );
   faux.setResponses([
-    fauxAssistantMessage(
-      fauxToolCall(
-        duplicate
-          ? "inspect_repo_event"
-          : known
-            ? "read_source_span"
-            : "get_graph_neighborhood",
-        duplicate
-          ? { issueNumber: 1 }
-          : known
-            ? { path: "src/session.ts", start: 1, end: 3 }
-            : { entityKey: "issue:" + n },
-      ),
-      { stopReason: "toolUse" },
-    ),
+    fauxAssistantMessage(calls, { stopReason: "toolUse" }),
     (context) => {
-      const last = context.messages.at(-1);
-      if (last?.role !== "toolResult" || last.isError)
-        throw new Error("回放取证工具失败");
-      const text = last.content.find((b) => b.type === "text");
-      const citations: Infer<typeof ReviewOutput>["citations"] = [];
-      if (known && text) {
-        const ev = z
-          .object({ evidenceId: EvidenceId })
-          .parse(JSON.parse(text.text));
-        if (duplicate) citations.push({ ...ev, evidenceKind: "repo_event" });
-        else
-          citations.push({
-            ...ev,
-            evidenceKind: "source_span",
-            citedStartLine: 1,
-            citedEndLine: 3,
-          });
-      }
+      const citations = context.messages.flatMap((m) => {
+        if (m.role !== "toolResult") return [];
+        const text = m.content.find((b) => b.type === "text");
+        if (!text || m.isError) throw new Error("Replay evidence tool failed");
+        return [
+          z.object({ reference: z.string() }).parse(JSON.parse(text.text))
+            .reference,
+        ];
+      });
+      const summary = lowSignal
+        ? "The issue provides neither a reproducible symptom nor a maintenance request."
+        : issue.summary;
       return fauxAssistantMessage(
         JSON.stringify({
-          summary: duplicate
-            ? "同快照历史议题描述了相同的刷新错误"
-            : known
-              ? "固定快照存在刷新逻辑"
-              : "当前快照缺少可验证的实现线索",
-          conclusionStatus: known ? "verified" : "unknown",
-          modules: known ? ["session"] : [],
+          summary,
+          conclusionStatus: lowSignal ? "unknown" : issue.status,
+          suggestedLabels: [
+            {
+              tagKey: lowSignal ? "status:needs-info" : issue.label,
+              category: "status",
+              reason: summary,
+            },
+          ],
+          modules: lowSignal ? [] : ["module:" + issue.module],
           duplicates: duplicate
-            ? [{ issueNumber: 1, reason: "刷新令牌轮换场景与历史议题一致" }]
+            ? [
+                {
+                  issueNumber: 1,
+                  reason:
+                    "Both reports describe the same refresh token rotation sequence.",
+                },
+              ]
             : [],
-          gaps: known ? [] : ["缺少实现证据"],
+          gaps: lowSignal
+            ? ["A concrete request or reproduction is needed."]
+            : issue.status === "partial"
+              ? ["The sender implementation and timeout trace are missing."]
+              : issue.status === "unknown"
+                ? ["Expected behavior is unspecified."]
+                : [],
           citations,
         }),
       );

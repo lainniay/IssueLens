@@ -1,0 +1,4 @@
+services:
+  web:
+    ports:
+      - "100.120.183.27:${WEB_PORT:-8080}:8080"

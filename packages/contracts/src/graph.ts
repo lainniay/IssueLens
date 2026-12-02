@@ -6,7 +6,11 @@ export const GraphQuery = z.object({
   depth: positive.max(2),
   limit: positive.max(100),
 });
-export const GraphNode = z.object({ key: GraphEntityKey, label: z.string() });
+export const GraphNode = z.object({
+  key: GraphEntityKey,
+  label: z.string(),
+  summary: z.string().nullable().optional(),
+});
 export const GraphEdge = z.object({
   from: GraphEntityKey,
   to: GraphEntityKey,
