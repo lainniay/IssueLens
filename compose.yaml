@@ -16,6 +16,9 @@ services:
       OB_TENANT_PASSWORD: ${OB_TENANT_PASSWORD:?Set OB_TENANT_PASSWORD in .env}
     ports:
       - "${OB_BIND_ADDRESS:-127.0.0.1}:${OB_HOST_PORT:-2881}:2881"
+    networks:
+      default:
+        ipv4_address: 172.26.0.2
     volumes:
       - ./data/oceanbase/ob:/root/ob
       - ./data/oceanbase/obd-cluster:/root/.obd/cluster
@@ -96,3 +99,10 @@ services:
 volumes:
   ollama-models:
   service-identity:
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.26.0.0/16
+          ip_range: 172.26.1.0/24
